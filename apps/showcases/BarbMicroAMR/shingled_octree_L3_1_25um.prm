@@ -1,0 +1,50 @@
+DomainSetup
+{
+   meshFile            stl/Barbs_FreeCad_Parametric_Shingled_3um_delta3.0um_SOLID.stl;
+   Lx_mm               0.26;
+   Ly_mm               0.20;
+   Lz_mm               0.50;
+   solidZMin_mm        0.124748;
+   solidZMax_mm        0.375000;
+   cadSolidVolume_mm3  0.0012456;
+
+   // Octree Level 3 study: L0 = 5.0 um, L1 = 2.5 um, L2 = 1.25 um
+   rootBlocks          < 2, 2, 5 >;
+   cellsPerBlock       < 26, 20, 20 >;
+}
+
+Refinement
+{
+   refinementLevels              2;
+   surfaceRefinementDistance_mm  0.003;
+   barbuleFocusZMin_mm           0.115;
+   barbuleFocusZMax_mm           0.245;
+   ramusMaxLevelOffset           0;
+   excludeInteriorBlocks         true;
+   writeSetupForestAndReturn     false;
+}
+
+Parameters
+{
+   dP_Pa                     13.5;
+   rho_si                    1.2;
+   nu_si                     1.5e-5;
+   tauFinest                 1.2;
+   obstacleBC                NoSlipBouzidi;
+   minCoarseSteps            600;
+   maxCoarseSteps            6000;
+   checkIntervalCoarseSteps  200;
+   convTol                   5.0e-4;
+   continuityTol             1.0e-2;
+   gpuEnabledMPI             false;
+   innerOuterSplit           < 1, 1, 1 >;
+}
+
+Output
+{
+   vtkWriteFrequency             0;
+   writeFinalVTK                 false;
+   writeDomainVTK                true;
+   outputDir                     export_shingled_L3;
+   remainingTimeLoggerFrequency  10.0;
+}

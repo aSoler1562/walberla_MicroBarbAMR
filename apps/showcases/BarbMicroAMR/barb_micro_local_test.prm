@@ -1,0 +1,51 @@
+DomainSetup
+{
+   meshFile            stl/FreeCAD_BarbBarbuleMicroscale_SOLID_EXPORT.stl;
+   Lx_mm               0.26;
+   Ly_mm               0.20;
+   Lz_mm               0.50;
+   solidZMin_mm        0.124875;
+   solidZMax_mm        0.375126;
+   cadSolidVolume_mm3  0.0015551;
+
+   // Fast low-resolution laptop check:
+   // 20 root blocks -> Level 0 = 5.0 um (plenums), Level 1 = 2.5 um (around STL surfaces)
+   rootBlocks          < 2, 2, 5 >;
+   cellsPerBlock       < 26, 20, 20 >;
+}
+
+Refinement
+{
+   refinementLevels              1;
+   surfaceRefinementDistance_mm  0.005;  // 5 um around solid surfaces
+   barbuleFocusZMin_mm           0.115;
+   barbuleFocusZMax_mm           0.270;
+   ramusMaxLevelOffset           0;
+   excludeInteriorBlocks         true;
+   writeSetupForestAndReturn     false;
+}
+
+Parameters
+{
+   dP_Pa                     13.5;
+   rho_si                    1.2;
+   nu_si                     1.5e-5;
+   tauFinest                 1.1;         // tau0 = 0.8, tau1 = 1.1
+   obstacleBC                NoSlipBouzidi;
+   minCoarseSteps            400;
+   maxCoarseSteps            3000;
+   checkIntervalCoarseSteps  200;
+   convTol                   5.0e-4;
+   continuityTol             1.0e-2;
+   gpuEnabledMPI             false;
+   innerOuterSplit           < 1, 1, 1 >;
+}
+
+Output
+{
+   vtkWriteFrequency             0;
+   writeFinalVTK                 true;
+   writeDomainVTK                true;
+   outputDir                     export_local_test;
+   remainingTimeLoggerFrequency  5.0;
+}

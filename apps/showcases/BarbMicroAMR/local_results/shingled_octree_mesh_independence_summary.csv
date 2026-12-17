@@ -1,0 +1,6 @@
+level_id,octree_levels,dx_coarse_um,dx_finest_um,vox_per_3um_slit,vox_per_2_5um_wall,total_blocks,active_M_cells,uniform_reduction,est_vram_GB,vol_err_pct,status,delta_K_vs_prev_pct,coarse_steps,t_us,converged,dQ_over_Q,U_sup_m_s,Q_above_over_below,Q_mid_over_below,K_layer_m2,K_layer_um2,dP_over_tU,wall_s
+L1,1,5.0,5.0,0.6,0.5,20,0.208,1.0,0.06912,12.185,"Completed (MAX_STEPS, under-resolved)",,4000,1333.33,0,0.00149178,0.192175,1.02317,1.05759,6.41228e-11,64.1228,280711.0,16.9521
+L2,2,5.0,2.5,1.2,1.0,104,1.082,1.538,0.3594,0.052,"Completed (MAX_STEPS, oscillating / 11% mid-flux loss)",-88.11,4000,666.667,0,0.0296174,0.0228566,0.982384,0.890903,7.62654e-12,7.62654,2360180.0,188.51
+L3,3,5.0,1.25,2.4,2.0,608,6.323,2.105,2.101,-1.2,"Completed (dQ/Q=0.0071, 6.1% mid-flux deficit; not yet grid-independent)",-50.71,6000,583.333,0,0.00707884,0.0112649,0.984354,0.938822,3.75875e-12,3.75875,4788820.0,2988.76
+L4,4,5.0,0.625,4.8,4.0,2344,24.38,4.369,8.101,,Dry-run verified; Ready for CSF3 gpuA,,,,,,,,,,,,
+L5,5,5.0,0.3125,9.6,8.0,12991,135.1,6.306,44.9,,Dry-run verified; Ready for CSF3 gpuA (A100 80 GB),,,,,,,,,,,,

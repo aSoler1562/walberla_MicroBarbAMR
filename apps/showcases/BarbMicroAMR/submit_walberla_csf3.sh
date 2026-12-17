@@ -1,0 +1,203 @@
+#!/bin/bash --login
+# ==============================================================================
+# CSF3 Build & Batch Submission Script for waLBerla BarbMicroAMR
+#
+# Modes:
+#   build_gpu [CUDA_ARCH]            Build CUDA + OpenMesh + Codegen binary on CSF3
+#   build_cpu                        Build CPU/MPI + OpenMesh + Codegen binary
+#   dryrun    <CASE> [PRM]           Run 1-core CPU/GPU forest dry-run (blocks/VRAM)
+#   gpuA      <CASE> [PRM] [TIME]    Submit 1x A100 80GB job
+#   gpuA2     <CASE> [PRM] [TIME]    Submit 2x A100 80GB MPI job
+#   gpuL      <CASE> [PRM] [TIME]    Submit 1x L40S job
+#   cpu       <CASE> [PRM] [TIME] [CORES]  Submit multicore CPU MPI job
+#
+# Examples:
+#   ./submit_walberla_csf3.sh build_gpu 80
+#   ./submit_walberla_csf3.sh gpuA barb_0_5um barb_micro_0_5um.prm
+#   ./submit_walberla_csf3.sh gpuA barb_0_25um barb_micro_0_25um.prm 08:00:00
+# ==============================================================================
+
+set -euo pipefail
+
+MODE="${1:-help}"
+ARG2="${2:-}"
+ARG3="${3:-}"
+ARG4="${4:-}"
+ARG5="${5:-}"
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+WALBERLA_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd -P)"
+
+if [[ -d "${HOME}/scratch" ]]; then
+    SCRATCH_ROOT="$(cd "${HOME}/scratch" && pwd -P)"
+elif [[ -d "/scratch/${USER}" ]]; then
+    SCRATCH_ROOT="/scratch/${USER}"
+else
+    echo "Error: Could not locate ~/scratch or /scratch/${USER}."
+    exit 1
+fi
+
+VENV_DIR="${SCRATCH_ROOT}/venvs/walberla_py312"
+BUILD_GPU="${SCRATCH_ROOT}/walberla_build_gpu"
+BUILD_CPU="${SCRATCH_ROOT}/walberla_build_cpu"
+
+ensure_codegen_env() {
+    module load apps/binapps/anaconda3 2>/dev/null || module load python 2>/dev/null || true
+    if [[ ! -d "${VENV_DIR}" ]]; then
+        echo "Creating Python codegen venv in ${VENV_DIR} ..."
+        python3 -m venv "${VENV_DIR}"
+        "${VENV_DIR}/bin/pip" install --upgrade pip
+        "${VENV_DIR}/bin/pip" install "pystencils<2.0" "lbmpy>=1.4,<2.0" jinja2 sympy numpy
+    fi
+    # Verify lbmpy is importable
+    "${VENV_DIR}/bin/python" -c "import lbmpy, pystencils, jinja2; print('lbmpy', lbmpy.__version__, 'pystencils', pystencils.__version__)"
+}
+
+build_target() {
+    local KIND="$1"
+    local CUDA_ARCH="${2:-80}"
+
+    module load gcc 2>/dev/null || true
+    module load cmake 2>/dev/null || true
+    module load mpi 2>/dev/null || true
+
+    ensure_codegen_env
+
+    local BDIR="${BUILD_CPU}"
+    local CUDA_FLAGS=("-DWALBERLA_BUILD_WITH_CUDA=OFF")
+    if [[ "${KIND}" == "gpu" ]]; then
+        module load cuda 2>/dev/null || true
+        BDIR="${BUILD_GPU}"
+        CUDA_FLAGS=(
+            "-DWALBERLA_BUILD_WITH_CUDA=ON"
+            "-DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCH}"
+        )
+    fi
+
+    mkdir -p "${BDIR}"
+    cmake -S "${WALBERLA_ROOT}" -B "${BDIR}" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DPython_EXECUTABLE="${VENV_DIR}/bin/python" \
+        -DWALBERLA_DOUBLE_ACCURACY=ON \
+        -DWALBERLA_BUILD_WITH_MPI=ON \
+        -DWALBERLA_BUILD_WITH_OPENMP=ON \
+        -DWALBERLA_BUILD_WITH_OPENMESH=ON \
+        -DWALBERLA_BUILD_WITH_CODEGEN=ON \
+        -DWALBERLA_BUILD_LEGACY_LBM=ON \
+        -DWALBERLA_BUILD_TESTS=OFF \
+        -DWALBERLA_BUILD_BENCHMARKS=OFF \
+        -DWALBERLA_BUILD_TUTORIALS=OFF \
+        -DWALBERLA_BUILD_EXAMPLES=OFF \
+        -DWALBERLA_BUILD_DOC=OFF \
+        -DWALBERLA_BUILD_SHOWCASES=ON \
+        "${CUDA_FLAGS[@]}"
+
+    cmake --build "${BDIR}" --target BarbMicroAMR -j "${SLURM_CPUS_ON_NODE:-8}"
+    echo "Built BarbMicroAMR binary: ${BDIR}/apps/showcases/BarbMicroAMR/BarbMicroAMR"
+}
+
+if [[ "${MODE}" == "help" ]]; then
+    sed -n '2,18p' "$0"
+    exit 0
+fi
+
+if [[ "${MODE}" == "build_gpu" ]]; then
+    build_target "gpu" "${ARG2:-80}"
+    exit 0
+fi
+
+if [[ "${MODE}" == "build_cpu" ]]; then
+    build_target "cpu"
+    exit 0
+fi
+
+CASE_NAME="${ARG2:-barb_0_5um}"
+PRM_NAME="${ARG3:-barb_micro_0_5um.prm}"
+RUN_DIR="${SCRATCH_ROOT}/WALBERLA_BARB_AMR/${CASE_NAME}"
+
+case "${MODE}" in
+    dryrun)
+        BUILD_DIR="${BUILD_CPU}"
+        [[ -x "${BUILD_GPU}/apps/showcases/BarbMicroAMR/BarbMicroAMR" ]] && BUILD_DIR="${BUILD_GPU}"
+        mkdir -p "${RUN_DIR}/stl"
+        cp -f "${BUILD_DIR}/apps/showcases/BarbMicroAMR/BarbMicroAMR" "${RUN_DIR}/BarbMicroAMR"
+        cp -f "${SCRIPT_DIR}/barb_micro_dryrun.prm" "${RUN_DIR}/barb_micro_dryrun.prm"
+        cp -f "${SCRIPT_DIR}/stl/"*.stl "${RUN_DIR}/stl/"
+        cd "${RUN_DIR}"
+        ./BarbMicroAMR barb_micro_dryrun.prm
+        exit 0
+        ;;
+    gpuA)
+        PARTITION="gpuA"; EXTRA_FLAGS=(--gres=gpu:1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    gpuA2)
+        PARTITION="gpuA"; EXTRA_FLAGS=(--gres=gpu:2); NTASKS=2; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    gpuL)
+        PARTITION="gpuL"; EXTRA_FLAGS=(--gres=gpu:1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    cpu)
+        PARTITION="multicore"; EXTRA_FLAGS=(); NTASKS="${ARG5:-16}"; CPUS_PER_TASK=1; DEFAULT_TIME="12:00:00"; BUILD_DIR="${BUILD_CPU}"
+        ;;
+    *)
+        echo "Unknown mode '${MODE}'. Run '$0 help' for usage."
+        exit 1
+        ;;
+esac
+
+WALLTIME="${ARG4:-$DEFAULT_TIME}"
+BIN_PATH="${BUILD_DIR}/apps/showcases/BarbMicroAMR/BarbMicroAMR"
+
+if [[ -z "${SLURM_JOB_ID:-}" ]]; then
+    if [[ ! -x "${BIN_PATH}" ]]; then
+        echo "Error: Binary not found at ${BIN_PATH}. Run './submit_walberla_csf3.sh build_gpu' (or build_cpu) first."
+        exit 1
+    fi
+
+    PRM_PATH="${SCRIPT_DIR}/${PRM_NAME}"
+    if [[ ! -f "${PRM_PATH}" ]]; then
+        echo "Error: Parameter file not found: ${PRM_PATH}"
+        exit 1
+    fi
+
+    mkdir -p "${RUN_DIR}/stl"
+    cp -f "${BIN_PATH}" "${RUN_DIR}/BarbMicroAMR"
+    cp -f "${PRM_PATH}" "${RUN_DIR}/${PRM_NAME}"
+    cp -f "${SCRIPT_DIR}/stl/"*.stl "${RUN_DIR}/stl/"
+    cp -f "$0" "${RUN_DIR}/submit_walberla_csf3.sh"
+
+    JOB_ID=$(sbatch --parsable \
+        -J "wb_${CASE_NAME}" \
+        -p "${PARTITION}" \
+        "${EXTRA_FLAGS[@]}" \
+        -n "${NTASKS}" \
+        --cpus-per-task="${CPUS_PER_TASK}" \
+        -t "${WALLTIME}" \
+        -o "${RUN_DIR}/walberla_%j.log" \
+        "${RUN_DIR}/submit_walberla_csf3.sh" "${MODE}" "${CASE_NAME}" "${PRM_NAME}" "${WALLTIME}" "${NTASKS}")
+
+    echo "=================================================================="
+    echo "Submitted waLBerla Job ID : ${JOB_ID}"
+    echo "Case Name                : ${CASE_NAME}"
+    echo "Parameter File           : ${PRM_NAME}"
+    echo "Partition / Tasks        : ${PARTITION} (${NTASKS} MPI ranks x ${CPUS_PER_TASK} CPUs)"
+    echo "Run Directory            : ${RUN_DIR}"
+    echo "Log File                 : ${RUN_DIR}/walberla_${JOB_ID}.log"
+    echo "=================================================================="
+    exit 0
+fi
+
+# Inside Slurm job
+cd "${RUN_DIR}"
+module load gcc 2>/dev/null || true
+module load mpi 2>/dev/null || true
+if [[ "${MODE}" == gpu* ]]; then
+    module load cuda 2>/dev/null || true
+fi
+
+export OMP_NUM_THREADS="${CPUS_PER_TASK}"
+if [[ "${NTASKS}" -gt 1 ]]; then
+    mpirun -np "${NTASKS}" ./BarbMicroAMR "${PRM_NAME}"
+else
+    ./BarbMicroAMR "${PRM_NAME}"
+fi
