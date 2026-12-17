@@ -6,9 +6,11 @@
 #   build_gpu [CUDA_ARCH]            Build CUDA + OpenMesh + Codegen binary on CSF3
 #   build_cpu                        Build CPU/MPI + OpenMesh + Codegen binary
 #   dryrun    <CASE> [PRM]           Run 1-core CPU/GPU forest dry-run (blocks/VRAM)
-#   gpuA      <CASE> [PRM] [TIME]    Submit 1x A100 80GB job
-#   gpuA2     <CASE> [PRM] [TIME]    Submit 2x A100 80GB MPI job
-#   gpuL      <CASE> [PRM] [TIME]    Submit 1x L40S job
+#   gpuA      <CASE> [PRM] [TIME]    Submit 1x A100 80GB job (8 CPU cores / 80GB host RAM)
+#   gpuA_test <CASE> [PRM] [TIME]    Submit 1x A100 80GB 30-min test job (fast queue)
+#   gpuA2     <CASE> [PRM] [TIME]    Submit 2x A100 80GB MPI job (16 CPU cores / 160GB host RAM)
+#   gpuL      <CASE> [PRM] [TIME]    Submit 1x L40S 48GB job (8 CPU cores / 80GB host RAM)
+#   gpuL_test <CASE> [PRM] [TIME]    Submit 1x L40S 48GB 30-min test job (fast queue)
 #   cpu       <CASE> [PRM] [TIME] [CORES]  Submit multicore CPU MPI job
 #
 # Examples:
@@ -139,13 +141,19 @@ case "${MODE}" in
         exit 0
         ;;
     gpuA)
-        PARTITION="gpuA"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        PARTITION="gpuA"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    gpuA_test)
+        PARTITION="gpuA_test"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="00:30:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     gpuA2)
-        PARTITION="gpuA"; EXTRA_FLAGS=(-G 2); NTASKS=2; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        PARTITION="gpuA"; EXTRA_FLAGS=(-G 2); NTASKS=2; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     gpuL)
-        PARTITION="gpuL"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        PARTITION="gpuL"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    gpuL_test)
+        PARTITION="gpuL_test"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="00:30:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     cpu)
         PARTITION="multicore"; EXTRA_FLAGS=(); NTASKS="${ARG5:-16}"; CPUS_PER_TASK=1; DEFAULT_TIME="12:00:00"; BUILD_DIR="${BUILD_CPU}"
@@ -182,8 +190,9 @@ if [[ -z "${SLURM_JOB_ID:-}" ]]; then
         -p "${PARTITION}" \
         "${EXTRA_FLAGS[@]}" \
         -n "${NTASKS}" \
-        --cpus-per-task="${CPUS_PER_TASK}" \
+        -c "${CPUS_PER_TASK}" \
         -t "${WALLTIME}" \
+        -D "${RUN_DIR}" \
         -o "${RUN_DIR}/walberla_%j.log" \
         "${RUN_DIR}/submit_walberla_csf3.sh" "${MODE}" "${CASE_NAME}" "${PRM_NAME}" "${WALLTIME}" "${NTASKS}")
 
@@ -206,9 +215,9 @@ else
     load_csf3_modules "cpu"
 fi
 
-export OMP_NUM_THREADS="${CPUS_PER_TASK}"
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-${CPUS_PER_TASK}}"
 if [[ "${NTASKS}" -gt 1 ]]; then
-    mpirun -np "${NTASKS}" ./BarbMicroAMR "${PRM_NAME}"
+    mpirun ./BarbMicroAMR "${PRM_NAME}"
 else
     ./BarbMicroAMR "${PRM_NAME}"
 fi
