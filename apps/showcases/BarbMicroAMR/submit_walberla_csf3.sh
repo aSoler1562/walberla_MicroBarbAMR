@@ -41,8 +41,22 @@ VENV_DIR="${SCRATCH_ROOT}/venvs/walberla_py312"
 BUILD_GPU="${SCRATCH_ROOT}/walberla_build_gpu"
 BUILD_CPU="${SCRATCH_ROOT}/walberla_build_cpu"
 
+load_csf3_modules() {
+    local KIND="$1"
+    module purge 2>/dev/null || true
+    module load compilers/gcc/14.2.0
+    module load tools/gcc/cmake/3.28.6
+    module load tools/bintools/ninja/1.10.0
+    module load apps/binapps/anaconda3/2024.10
+    if [[ "${KIND}" == "gpu" ]]; then
+        module load libs/cuda/12.8.1
+        module load mpi/gcc/openmpi/5.0.7-cuda-12.8.1-gcc-14.2.0
+    else
+        module load mpi/gcc/openmpi/5.0.7-gcc-14.2.0
+    fi
+}
+
 ensure_codegen_env() {
-    module load apps/binapps/anaconda3 2>/dev/null || module load python 2>/dev/null || true
     if [[ ! -d "${VENV_DIR}" ]]; then
         echo "Creating Python codegen venv in ${VENV_DIR} ..."
         python3 -m venv "${VENV_DIR}"
@@ -57,16 +71,12 @@ build_target() {
     local KIND="$1"
     local CUDA_ARCH="${2:-80}"
 
-    module load gcc 2>/dev/null || true
-    module load cmake 2>/dev/null || true
-    module load mpi 2>/dev/null || true
-
+    load_csf3_modules "${KIND}"
     ensure_codegen_env
 
     local BDIR="${BUILD_CPU}"
     local CUDA_FLAGS=("-DWALBERLA_BUILD_WITH_CUDA=OFF")
     if [[ "${KIND}" == "gpu" ]]; then
-        module load cuda 2>/dev/null || true
         BDIR="${BUILD_GPU}"
         CUDA_FLAGS=(
             "-DWALBERLA_BUILD_WITH_CUDA=ON"
@@ -75,7 +85,7 @@ build_target() {
     fi
 
     mkdir -p "${BDIR}"
-    cmake -S "${WALBERLA_ROOT}" -B "${BDIR}" \
+    cmake -G Ninja -S "${WALBERLA_ROOT}" -B "${BDIR}" \
         -DCMAKE_BUILD_TYPE=Release \
         -DPython_EXECUTABLE="${VENV_DIR}/bin/python" \
         -DWALBERLA_DOUBLE_ACCURACY=ON \
@@ -117,6 +127,7 @@ RUN_DIR="${SCRATCH_ROOT}/WALBERLA_BARB_AMR/${CASE_NAME}"
 
 case "${MODE}" in
     dryrun)
+        load_csf3_modules "cpu"
         BUILD_DIR="${BUILD_CPU}"
         [[ -x "${BUILD_GPU}/apps/showcases/BarbMicroAMR/BarbMicroAMR" ]] && BUILD_DIR="${BUILD_GPU}"
         mkdir -p "${RUN_DIR}/stl"
@@ -128,13 +139,13 @@ case "${MODE}" in
         exit 0
         ;;
     gpuA)
-        PARTITION="gpuA"; EXTRA_FLAGS=(--gres=gpu:1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        PARTITION="gpuA"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     gpuA2)
-        PARTITION="gpuA"; EXTRA_FLAGS=(--gres=gpu:2); NTASKS=2; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        PARTITION="gpuA"; EXTRA_FLAGS=(-G 2); NTASKS=2; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     gpuL)
-        PARTITION="gpuL"; EXTRA_FLAGS=(--gres=gpu:1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        PARTITION="gpuL"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=4; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     cpu)
         PARTITION="multicore"; EXTRA_FLAGS=(); NTASKS="${ARG5:-16}"; CPUS_PER_TASK=1; DEFAULT_TIME="12:00:00"; BUILD_DIR="${BUILD_CPU}"
@@ -189,10 +200,10 @@ fi
 
 # Inside Slurm job
 cd "${RUN_DIR}"
-module load gcc 2>/dev/null || true
-module load mpi 2>/dev/null || true
 if [[ "${MODE}" == gpu* ]]; then
-    module load cuda 2>/dev/null || true
+    load_csf3_modules "gpu"
+else
+    load_csf3_modules "cpu"
 fi
 
 export OMP_NUM_THREADS="${CPUS_PER_TASK}"
