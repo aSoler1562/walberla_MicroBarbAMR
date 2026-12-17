@@ -1,0 +1,105 @@
+# Qt
+moc_*
+ui_*
+qrc_*
+*~
+
+# macOS
+**/.DS_Store
+
+# CLion indexing
+*.uuid
+.fleet
+
+
+# Generated files
+*.out
+**/out
+/src/waLBerlaDefinitions.h
+/src/core/waLBerlaBuildInfo.cpp
+
+
+# Eclipse
+/.cproject
+/.project
+/.pydevproject
+/.settings
+
+
+# Visual Studio
+/CMakeSettings.json
+/.vs
+
+# Visual Studio Code
+/.vscode
+
+# Zed
+/.cache*
+
+# CLion
+*.idea
+*.clion*
+
+# QtCreator
+CMakeLists.txt.user.*
+
+
+# Binary Files
+/bin/
+/lib/
+*.a
+/build*
+
+
+# Logfiles
+logfile*.txt
+*TestLog_p*.txt
+
+# Python venv
+.venv
+
+# Compiled python
+*.pyc
+
+# Jupyter Notebook
+**/.ipynb_checkpoints
+
+# Blockforest saves
+*.sav
+
+
+# CMake
+CMakeUserPresets.json
+/CMakeLists.txt.user
+CMakeUserPresets.json
+ci-workflows.json
+
+# CMake build files
+CMakeFiles
+/CMakeCache.txt
+CTestTestfile.cmake
+/DartConfiguration.tcl
+cmake_install.cmake
+CMakeDefs.h
+/moduleStatistics.json
+/walberla-config.cmake
+cmake-build-*
+
+# Python build files
+**/build
+**/*.egg-info
+
+# Virtual environments
+.venv/
+env/
+venv/
+ENV/
+
+# Coverage
+coverage
+
+# Workflows
+cmake-workflows.json
+
+# DevContainers
+.devcontainer/
