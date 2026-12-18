@@ -5,7 +5,7 @@ Source: `https://ri.itservices.manchester.ac.uk/csf3/software/a-z/` (cached 2026
 ## Verified Key Modules (EL9 / Slurm)
 - **Git & Git-LFS:** System default (`git 2.47.3`, `git-lfs 3.6.1`, no modulefile needed; `proxy` retired June 2023).
 - **GNU GCC:** `module load compilers/gcc/14.2.0` (also `14.1.0`, `13.3.0`, `12.2.0`, `11.2.0`, `9.3.0`, `8.2.0`).
-- **CMake:** `module load tools/gcc/cmake/3.28.6` (also `3.25.1`, `3.23.0`, `3.16.4`).
+- **CMake:** System default (`cmake 3.26.5` on EL9, no modulefile needed; `tools/gcc/cmake/3.28.6` links against EL7 `libssl.so.10`).
 - **Ninja:** `module load tools/bintools/ninja/1.10.0`.
 - **CUDA:** `module load libs/cuda/12.8.1` (also `12.4.1`, `12.2.2`, `12.0.1`, `11.7.0`, `11.6.2`).
 - **OpenMPI (EL9, GCC 14.2.0):**

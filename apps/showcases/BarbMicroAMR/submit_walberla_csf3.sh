@@ -47,8 +47,6 @@ load_csf3_modules() {
     local KIND="$1"
     module purge 2>/dev/null || true
     module load compilers/gcc/14.2.0
-    module load tools/gcc/cmake/3.28.6
-    module load tools/bintools/ninja/1.10.0
     module load apps/binapps/anaconda3/2024.10
     if [[ "${KIND}" == "gpu" ]]; then
         module load libs/cuda/12.8.1
@@ -87,7 +85,7 @@ build_target() {
     fi
 
     mkdir -p "${BDIR}"
-    cmake -G Ninja -S "${WALBERLA_ROOT}" -B "${BDIR}" \
+    cmake -S "${WALBERLA_ROOT}" -B "${BDIR}" \
         -DCMAKE_BUILD_TYPE=Release \
         -DPython_EXECUTABLE="${VENV_DIR}/bin/python" \
         -DWALBERLA_DOUBLE_ACCURACY=ON \
