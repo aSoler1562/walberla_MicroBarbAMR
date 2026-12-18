@@ -61,8 +61,13 @@ ensure_codegen_env() {
         echo "Creating Python codegen venv in ${VENV_DIR} ..."
         python3 -m venv "${VENV_DIR}"
         "${VENV_DIR}/bin/pip" install --upgrade pip
-        "${VENV_DIR}/bin/pip" install "pystencils<2.0" "lbmpy>=1.4,<2.0" jinja2 sympy numpy
     fi
+    if ! "${VENV_DIR}/bin/python" -c "import lbmpy, pystencils, jinja2" >/dev/null 2>&1 || [[ ! -x "${VENV_DIR}/bin/cmake" ]] || [[ ! -x "${VENV_DIR}/bin/ninja" ]]; then
+        echo "Installing codegen + CMake/Ninja tools in ${VENV_DIR} ..."
+        "${VENV_DIR}/bin/pip" install "cmake>=3.28" ninja "pystencils<2.0" "lbmpy>=1.4,<2.0" jinja2 sympy numpy
+    fi
+    export PATH="${VENV_DIR}/bin:${PATH}"
+    cmake --version | head -n 1
     # Verify lbmpy is importable
     "${VENV_DIR}/bin/python" -c "import lbmpy, pystencils, jinja2; print('lbmpy', lbmpy.__version__, 'pystencils', pystencils.__version__)"
 }
@@ -85,7 +90,7 @@ build_target() {
     fi
 
     mkdir -p "${BDIR}"
-    cmake -S "${WALBERLA_ROOT}" -B "${BDIR}" \
+    cmake -G Ninja -S "${WALBERLA_ROOT}" -B "${BDIR}" \
         -DCMAKE_BUILD_TYPE=Release \
         -DPython_EXECUTABLE="${VENV_DIR}/bin/python" \
         -DWALBERLA_DOUBLE_ACCURACY=ON \
