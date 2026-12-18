@@ -90,6 +90,10 @@ build_target() {
     fi
 
     mkdir -p "${BDIR}"
+    if [[ -f "${BDIR}/CMakeCache.txt" ]] && ! grep -q "CMAKE_GENERATOR:INTERNAL=Ninja" "${BDIR}/CMakeCache.txt" 2>/dev/null; then
+        echo "Cleaning stale non-Ninja CMake cache in ${BDIR} ..."
+        rm -rf "${BDIR}/CMakeCache.txt" "${BDIR}/CMakeFiles"
+    fi
     cmake -G Ninja -S "${WALBERLA_ROOT}" -B "${BDIR}" \
         -DCMAKE_BUILD_TYPE=Release \
         -DPython_EXECUTABLE="${VENV_DIR}/bin/python" \
