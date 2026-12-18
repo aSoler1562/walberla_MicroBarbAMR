@@ -3,9 +3,12 @@
 # CSF3 Build & Batch Submission Script for waLBerla BarbMicroAMR
 #
 # Modes:
-#   build_gpu [CUDA_ARCH]            Build CUDA + OpenMesh + Codegen binary on CSF3
+#   build_gpu [CUDA_ARCH]            Build CUDA + OpenMesh + Codegen binary (default: "80;90" for A100+H200)
 #   build_cpu                        Build CPU/MPI + OpenMesh + Codegen binary
 #   dryrun    <CASE> [PRM]           Run 1-core CPU/GPU forest dry-run (blocks/VRAM)
+#   gpuHNVL   <CASE> [PRM] [TIME]    Submit 1x H200 NVL 141GB job (8 CPU cores / 192GB host RAM)
+#   gpuH_short <CASE> [PRM] [TIME]   Submit 1x H200 141GB short job (<= 1 day, 8 CPU cores)
+#   gpuH      <CASE> [PRM] [TIME]    Submit 1x H200 141GB job (8 CPU cores / 192GB host RAM)
 #   gpuA      <CASE> [PRM] [TIME]    Submit 1x A100 80GB job (8 CPU cores / 80GB host RAM)
 #   gpuA_test <CASE> [PRM] [TIME]    Submit 1x A100 80GB 30-min test job (fast queue)
 #   gpuA2     <CASE> [PRM] [TIME]    Submit 2x A100 80GB MPI job (16 CPU cores / 160GB host RAM)
@@ -74,7 +77,7 @@ ensure_codegen_env() {
 
 build_target() {
     local KIND="$1"
-    local CUDA_ARCH="${2:-80}"
+    local CUDA_ARCH="${2:-80;90}"
 
     load_csf3_modules "${KIND}"
     ensure_codegen_env
@@ -121,7 +124,7 @@ if [[ "${MODE}" == "help" ]]; then
 fi
 
 if [[ "${MODE}" == "build_gpu" ]]; then
-    build_target "gpu" "${ARG2:-80}"
+    build_target "gpu" "${ARG2:-80;90}"
     exit 0
 fi
 
@@ -146,6 +149,15 @@ case "${MODE}" in
         cd "${RUN_DIR}"
         ./BarbMicroAMR barb_micro_dryrun.prm
         exit 0
+        ;;
+    gpuHNVL)
+        PARTITION="gpuHNVL"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    gpuH_short)
+        PARTITION="gpuH_short"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
+        ;;
+    gpuH)
+        PARTITION="gpuH"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
         ;;
     gpuA)
         PARTITION="gpuA"; EXTRA_FLAGS=(-G 1); NTASKS=1; CPUS_PER_TASK=8; DEFAULT_TIME="04:00:00"; BUILD_DIR="${BUILD_GPU}"
