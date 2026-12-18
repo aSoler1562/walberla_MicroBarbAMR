@@ -50,7 +50,6 @@ load_csf3_modules() {
     local KIND="$1"
     module purge 2>/dev/null || true
     module load compilers/gcc/14.2.0
-    module load apps/binapps/anaconda3/2024.10
     if [[ "${KIND}" == "gpu" ]]; then
         module load libs/cuda/12.8.1
         module load mpi/gcc/openmpi/5.0.7-cuda-12.8.1-gcc-14.2.0
@@ -60,6 +59,7 @@ load_csf3_modules() {
 }
 
 ensure_codegen_env() {
+    module load apps/binapps/anaconda3/2024.10
     if [[ ! -d "${VENV_DIR}" ]]; then
         echo "Creating Python codegen venv in ${VENV_DIR} ..."
         python3 -m venv "${VENV_DIR}"
