@@ -15,7 +15,7 @@ from lbmpy_walberla.sweep_collection import generate_lbm_sweep_collection
 
 with CodeGeneration() as ctx:
     target = ps.Target.GPU if ctx.gpu else ps.Target.CPU
-    sweep_params = {"block_size": (128, 1, 1)} if ctx.gpu else {}
+    sweep_params = {"gpu_indexing_params": {"block_size": (128, 1, 1)}} if ctx.gpu else {}
     max_threads = 256 if ctx.gpu else None
 
     # Use FP64 when WALBERLA_DOUBLE_ACCURACY=ON (default in waLBerla; safe for small Stokes velocities/forces)
