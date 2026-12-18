@@ -204,6 +204,10 @@ if [[ -z "${SLURM_JOB_ID:-}" ]]; then
     cp -f "${SCRIPT_DIR}/stl/"*.stl "${RUN_DIR}/stl/"
     cp -f "$0" "${RUN_DIR}/submit_walberla_csf3.sh"
 
+    if [[ -n "${DEPENDENCY:-}" ]]; then
+        EXTRA_FLAGS+=(--dependency="${DEPENDENCY}")
+    fi
+
     JOB_ID=$(sbatch --parsable \
         -J "wb_${CASE_NAME}" \
         -p "${PARTITION}" \

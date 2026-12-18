@@ -32,7 +32,7 @@ Parameters
    tauFinest                 1.3;
    obstacleBC                NoSlipBouzidi;
    minCoarseSteps            2000;
-   maxCoarseSteps            50000;
+   maxCoarseSteps            30000;
    checkIntervalCoarseSteps  500;
    convTol                   1.0e-4;
    continuityTol             5.0e-3;
