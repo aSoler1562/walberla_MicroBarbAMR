@@ -61,6 +61,9 @@ namespace {{namespace}} {
 void {{class_name}}::blockStreamCollide({{- ["[[maybe_unused]] uint_t level", "[[maybe_unused]] uint8_t timestep", ["[[maybe_unused]] gpuStream_t stream"] if target == 'gpu' else []] | type_identifier_list -}})
 {
    {%if block_stream_collide -%}
+   if (size_0[level] == 0) {
+      return;
+   }
 
    {%if target is equalto 'gpu' -%}
    dim3 _grid = grid_[level];

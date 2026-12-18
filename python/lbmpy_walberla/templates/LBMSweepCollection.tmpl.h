@@ -154,6 +154,9 @@ class {{class_name}}
 
       for (uint_t level = 0; level < blocks_->getNumberOfLevels(); level++) {
          size_0[level] = int64_c({{pdf_field.name}}Pointers[level].size());
+         if (size_0[level] == 0) {
+            continue;
+         }
 
          {%if target is equalto 'gpu' -%}
 
